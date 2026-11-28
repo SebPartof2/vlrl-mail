@@ -191,11 +191,12 @@ test("owners and shared mailbox grants keep their existing settings permissions"
 	assert.equal((await f.patch("sam", "m-shared", { displayName: "Shared Updated" })).status, 200);
 });
 
-test("administrative mailbox settings preserve the account license requirement", async t => {
+// VLRL: license gates are removed, so the primary admin manages account mailboxes on every plan.
+test("administrative mailbox settings do not depend on the license plan", async t => {
 	for (const plan of ["community", "pro"]) {
 		const f = await fixture(t, plan);
-		assert.equal((await f.read("primary", "m-sam")).status, plan === "pro" ? 200 : 404);
-		assert.equal((await f.patch("primary", "m-sam", { displayName: "Licensed" })).status, plan === "pro" ? 200 : 404);
+		assert.equal((await f.read("primary", "m-sam")).status, 200);
+		assert.equal((await f.patch("primary", "m-sam", { displayName: "Licensed" })).status, 200);
 		assert.equal((await f.patch("sam", "m-sales", { displayName: "My Sales" })).status, 200);
 	}
 });
