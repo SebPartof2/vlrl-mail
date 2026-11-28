@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
 	return {
-		name: "Mailflare",
-		short_name: "Mailflare",
-		description: "Email, anywhere.",
+		name: "VLRL Mail",
+		short_name: "VLRL Mail",
+		description: "Email for VLRL staff.",
 		id: "/",
 		scope: "/",
 		start_url: "/inbox",
 		display: "standalone",
-		background_color: "#ffffff",
+		background_color: "#111111",
 		theme_color: "#f6f8fc",
 		icons: [
 			{ src: "/icon-192.png", sizes: "192x192", type: "image/png" },

@@ -52,11 +52,14 @@ test("manifest theme_color matches the light viewport theme colour", async () =>
 test("maskable icon artwork fits inside the safe-zone circle", async () => {
 	const { default: sharp } = await import("sharp");
 	const { data, info } = await sharp(join(root, "public/icon-maskable-512.png")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+	// The background is whatever fills the corner (transparent, white, or a full-bleed brand colour).
+	const bg = [data[0], data[1], data[2], data[3]];
+	const isBackground = (i) => data[i + 3] <= 16 || (Math.abs(data[i] - bg[0]) <= 6 && Math.abs(data[i + 1] - bg[1]) <= 6 && Math.abs(data[i + 2] - bg[2]) <= 6 && Math.abs(data[i + 3] - bg[3]) <= 6);
 	let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
 	for (let y = 0; y < info.height; y++) {
 		for (let x = 0; x < info.width; x++) {
 			const i = (y * info.width + x) * 4;
-			if (data[i + 3] > 16 && !(data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250)) {
+			if (!isBackground(i)) {
 				x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
 			}
 		}

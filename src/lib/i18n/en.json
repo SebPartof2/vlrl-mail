@@ -372,7 +372,7 @@
 	"attachment.saveToDrive": "Save to Drive",
 	"attachment.savedToDrive": "Saved to Drive",
 	"attachment.saveToDriveFailed": "Could not save to Drive",
-	"attachment.sharedIntro": "Files shared through Mailflare (download links expire after {days} days):",
+	"attachment.sharedIntro": "Files shared through VLRL Mail (download links expire after {days} days):",
 	"attachment.sharedDownload": "Download file",
 	"attachment.risk.ok": "No known risky file type",
 	"attachment.risk.warning": "This file may not be what it seems.",
