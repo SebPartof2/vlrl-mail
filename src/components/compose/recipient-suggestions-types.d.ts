@@ -4,7 +4,7 @@ export type ContactSuggestion = {
 	hasAvatar: boolean;
 	blocked: boolean;
 	/** VLRL: set for entries from the staff directory, which come before contacts. */
-	directory?: { kind: "person" | "role" | "shared"; ownerName: string | null };
+	directory?: { kind: "person" | "role" | "shared" };
 };
 
 export type ContactSuggestionsResponse = {

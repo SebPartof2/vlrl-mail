@@ -17,7 +17,6 @@
 	"directory.emptySearch": "No one matches your search.",
 	"directory.loadFailed": "Unable to load the directory",
 	"directory.badge": "Staff",
-	"directory.goesTo": "goes to {name}",
 	"directory.sharedMailbox": "shared mailbox",
 	"navigation.drafts": "草稿",
 	"navigation.archived": "已归档",

@@ -48,16 +48,15 @@ export async function loadDirectory(db: AppDatabase): Promise<DirectoryEntry[]> 
 	const entries: DirectoryEntry[] = boxes.map((box) => {
 		const email = `${box.localPart}@${box.hostname}`;
 		return box.type === "shared"
-			? { email, displayName: box.displayName?.trim() || box.localPart, kind: "shared", ownerName: null }
-			: { email, displayName: box.displayName?.trim() || box.userName, kind: "person", ownerName: null };
+			? { email, displayName: box.displayName?.trim() || box.localPart, kind: "shared" }
+			: { email, displayName: box.displayName?.trim() || box.userName, kind: "person" };
 	});
+	// Like Google: an alias shows a name and its address. The label names a role address; without one it is the owner's.
 	for (const alias of aliases) {
-		const ownerName = alias.mailboxDisplayName?.trim() || alias.userName;
 		entries.push({
 			email: `${alias.localPart}@${alias.hostname}`,
-			displayName: alias.label?.trim() || alias.localPart,
+			displayName: alias.label?.trim() || alias.mailboxDisplayName?.trim() || alias.userName,
 			kind: "role",
-			ownerName,
 		});
 	}
 	return entries;

@@ -16,7 +16,8 @@ export function parseDirectoryLimit(value: string | null): number {
 
 function searchableParts(entry: DirectoryEntry): string[] {
 	const [localPart] = entry.email.split("@");
-	return [entry.email, localPart, entry.displayName, entry.ownerName ?? ""].map((part) => part.toLowerCase());
+	// Only what the entry shows: its name and address.
+	return [entry.email, localPart, entry.displayName].map((part) => part.toLowerCase());
 }
 
 /** 0 = a name or address starts with the query, 1 = a word in a name starts with it, 2 = it appears anywhere, null = no match. */

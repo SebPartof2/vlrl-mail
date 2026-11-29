@@ -42,11 +42,6 @@ export function DirectoryPage() {
 		openComposer({ to: [formatEmailAddress(entry.email, entry.displayName)] });
 	}
 
-	function detail(entry: DirectoryEntry): string {
-		if (entry.kind === "role" && entry.ownerName) return `${entry.email} · ${t("directory.goesTo", { name: entry.ownerName })}`;
-		return entry.email;
-	}
-
 	return (
 		<div className="px-6 py-10 lg:px-12">
 			<div className="w-full max-w-3xl space-y-6">
@@ -89,7 +84,7 @@ export function DirectoryPage() {
 									<ContactAvatar mailboxId="" address={entry.email} name={entry.displayName} />
 									<div className="min-w-0">
 										<p className="truncate text-sm font-semibold text-neutral-900">{entry.displayName}</p>
-										<p className="truncate text-sm text-neutral-500">{detail(entry)}</p>
+										<p className="truncate text-sm text-neutral-500">{entry.email}</p>
 									</div>
 									<Tooltip label={t("contacts.sendEmail", { name: entry.displayName })}>
 										<Button

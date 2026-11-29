@@ -46,20 +46,20 @@ test("the directory lists active people, role aliases and shared mailboxes, and 
 	const entries = await app.loadDirectory(f.db);
 	const byEmail = Object.fromEntries(entries.map((entry) => [entry.email, entry]));
 	assert.deepEqual(Object.keys(byEmail).sort(), ["adoe@vlrl.test", "jsmith@vlrl.test", "media@vlrl.test", "stewards@vlrl.test", "team@vlrl.test"]);
-	assert.deepEqual(byEmail["jsmith@vlrl.test"], { email: "jsmith@vlrl.test", displayName: "John Smith", kind: "person", ownerName: null });
+	assert.deepEqual(byEmail["jsmith@vlrl.test"], { email: "jsmith@vlrl.test", displayName: "John Smith", kind: "person" });
 	assert.equal(byEmail["adoe@vlrl.test"].displayName, "adoe", "without a mailbox name the account name is used");
-	assert.deepEqual(byEmail["stewards@vlrl.test"], { email: "stewards@vlrl.test", displayName: "Race Control", kind: "role", ownerName: "John Smith" });
-	assert.equal(byEmail["media@vlrl.test"].displayName, "media", "an unlabelled alias is named by its address");
+	assert.deepEqual(byEmail["stewards@vlrl.test"], { email: "stewards@vlrl.test", displayName: "Race Control", kind: "role" }, "a labelled alias shows its label and address");
+	assert.equal(byEmail["media@vlrl.test"].displayName, "adoe", "an unlabelled alias shows its owner's name");
 	assert.equal(byEmail["team@vlrl.test"].kind, "shared");
 });
 
 test("search ranks prefix matches first, then people before roles, and honours the limit", async (t) => {
 	const f = await newDatabase(t, SEED);
 	const names = async (query, limit = 50) => (await app.queryDirectory(f.db, query, limit)).map((entry) => entry.email);
-	assert.deepEqual(await names("smi"), ["jsmith@vlrl.test", "stewards@vlrl.test"], "a word in a name matches; the role John Smith receives follows him");
-	assert.deepEqual(await names("ado"), ["adoe@vlrl.test", "media@vlrl.test"], "the address matches too");
+	assert.deepEqual(await names("smi"), ["jsmith@vlrl.test"], "a word in the shown name matches");
+	assert.deepEqual(await names("ado"), ["adoe@vlrl.test", "media@vlrl.test"], "an unlabelled alias is found by the owner name it shows");
 	assert.deepEqual(await names("race"), ["stewards@vlrl.test"], "a role is found by its label");
-	assert.deepEqual(await names("john"), ["jsmith@vlrl.test", "stewards@vlrl.test"], "a role is found by who receives it, after the person");
+	assert.deepEqual(await names("john"), ["jsmith@vlrl.test"], "a labelled role is not found by its hidden owner");
 	assert.deepEqual(await names("STEW"), ["stewards@vlrl.test"], "search ignores case");
 	assert.deepEqual(await names("nobody"), []);
 	assert.equal((await names("")).length, 5, "an empty query lists everyone");
@@ -78,14 +78,14 @@ test("the route needs a signed-in user and returns the matches", async (t) => {
 	const response = await app.directoryRoute(new Request("https://mail.vlrl.test/api/directory?q=smith"));
 	assert.equal(response.status, 200);
 	assert.equal(response.headers.get("cache-control"), "private, no-store");
-	assert.deepEqual((await response.json()).entries.map((entry) => entry.email), ["jsmith@vlrl.test", "stewards@vlrl.test"]);
+	assert.deepEqual((await response.json()).entries.map((entry) => entry.email), ["jsmith@vlrl.test"]);
 });
 
 test("composer suggestions put the directory first, then contacts, one per address, and keep blocks", () => {
 	const directory = [
-		{ email: "jsmith@vlrl.test", displayName: "John Smith", kind: "person", ownerName: null },
-		{ email: "stewards@vlrl.test", displayName: "Race Control", kind: "role", ownerName: "John Smith" },
-		{ email: "blocked@vlrl.test", displayName: "Blocked Staffer", kind: "person", ownerName: null },
+		{ email: "jsmith@vlrl.test", displayName: "John Smith", kind: "person" },
+		{ email: "stewards@vlrl.test", displayName: "Race Control", kind: "role" },
+		{ email: "blocked@vlrl.test", displayName: "Blocked Staffer", kind: "person" },
 	];
 	const contacts = [
 		{ email: "Alice@example.com", displayName: "Alice", hasAvatar: false, blocked: false },
@@ -95,10 +95,10 @@ test("composer suggestions put the directory first, then contacts, one per addre
 	const merged = app.mergeDirectorySuggestions(directory, contacts);
 	assert.deepEqual(merged.map((item) => item.email), ["jsmith@vlrl.test", "stewards@vlrl.test", "blocked@vlrl.test", "Alice@example.com"]);
 	assert.equal(merged[0].displayName, "John Smith", "the directory entry wins over a contact for the same address");
-	assert.deepEqual(merged[1].directory, { kind: "role", ownerName: "John Smith" });
+	assert.deepEqual(merged[1].directory, { kind: "role" });
 	assert.equal(merged[3].directory, undefined);
 	const visible = app.filterContactSuggestions(merged, ["\"John Smith\" <jsmith@vlrl.test>"]);
 	assert.deepEqual(visible.map((item) => item.email), ["stewards@vlrl.test", "Alice@example.com"], "a blocked address and one already in the chips are hidden");
-	const many = Array.from({ length: 12 }, (_, index) => ({ email: `p${index}@vlrl.test`, displayName: `P${index}`, kind: "person", ownerName: null }));
+	const many = Array.from({ length: 12 }, (_, index) => ({ email: `p${index}@vlrl.test`, displayName: `P${index}`, kind: "person" }));
 	assert.equal(app.mergeDirectorySuggestions(many, contacts).length, 8, "the dropdown stays at eight entries");
 });

@@ -41,7 +41,7 @@ export function mergeDirectorySuggestions(directory: DirectoryEntry[], contacts:
 		displayName: entry.displayName,
 		hasAvatar: false,
 		blocked: blocked.has(entry.email.toLowerCase()),
-		directory: { kind: entry.kind, ownerName: entry.ownerName },
+		directory: { kind: entry.kind },
 	}));
 	const seen = new Set<string>();
 	return [...staff, ...contacts]

@@ -18,11 +18,9 @@ export function RecipientSuggestions({
 	onHover,
 }: RecipientSuggestionsProps) {
 	const { t } = useLanguage();
-	/** VLRL: the line under the name; directory role and shared addresses say what they are. */
+	/** VLRL: the line under the name; a shared mailbox says what it is. */
 	function detail(suggestion: ContactSuggestion): string | null {
-		const kind = suggestion.directory?.kind;
-		if (kind === "role" && suggestion.directory?.ownerName) return `${suggestion.email} · ${t("directory.goesTo", { name: suggestion.directory.ownerName })}`;
-		if (kind === "shared") return `${suggestion.email} · ${t("directory.sharedMailbox")}`;
+		if (suggestion.directory?.kind === "shared") return `${suggestion.email} · ${t("directory.sharedMailbox")}`;
 		return suggestion.displayName ? suggestion.email : null;
 	}
 	return (
