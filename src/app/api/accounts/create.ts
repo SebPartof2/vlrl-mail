@@ -98,7 +98,7 @@ export async function createAccountResponse(env: CloudflareEnv, actor: AccountAd
 		inserted = true;
 		await ensureBookingUsername(env, userId, email);
 		await ensureMailboxDomainRouting(env, db, mailbox, changes);
-		return NextResponse.json({ account: { ...accountListItemFromUser(accounts[0]), discordId: input.discordId ?? null } }, { status: 201 });
+		return NextResponse.json({ account: { ...accountListItemFromUser(accounts[0]), mailboxId, discordId: input.discordId ?? null } }, { status: 201 });
 	} catch (error) {
 		const cleanup = await Promise.allSettled([
 			rollbackEmailRoutingRuleChanges(env, changes),

@@ -25,6 +25,8 @@ Discord sign-in does not ask for the app's own second step (authenticator code o
 
 ## Core system integration
 
+The full reference for the core system, including aliases and error codes, is [VLRL Mail API](vlrl-api.md).
+
 Create an admin API key (**Admin > API keys**) with the `accounts` scope, then:
 
 | When | Call |

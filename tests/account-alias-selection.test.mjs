@@ -255,7 +255,9 @@ test("an account can be created with a Discord id and no password, and a Discord
 	const discordId = "123456789012345678";
 	const created = await f.post("api", { username: "racer", password: undefined, discordId });
 	assert.equal(created.status, 201);
-	assert.equal((await created.json()).account.discordId, discordId);
+	const { account } = await created.json();
+	assert.equal(account.discordId, discordId);
+	assert.equal(f.database.db.prepare("SELECT user_id FROM mailboxes WHERE id = ?").get(account.mailboxId)?.user_id, account.id, "the response names the new mailbox");
 	const row = f.database.db.prepare("SELECT l.discord_id, u.password_hash FROM users u JOIN user_discord_links l ON l.user_id = u.id WHERE u.email LIKE 'racer@%'").get();
 	assert.equal(row.discord_id, discordId);
 	assert.ok(!row.password_hash.startsWith("$2"), "no usable password hash is stored");
