@@ -986,6 +986,13 @@
       "statements": [
         "CREATE TABLE `contact_details` (\n\t`contact_id` text PRIMARY KEY NOT NULL,\n\t`details` text DEFAULT '{}' NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`contact_id`) REFERENCES `contacts`(`id`) ON UPDATE no action ON DELETE cascade\n);"
       ]
+    },
+    {
+      "name": "0103_discord_links.sql",
+      "statements": [
+        "CREATE TABLE `user_discord_links` (\n\t`user_id` text PRIMARY KEY NOT NULL,\n\t`discord_id` text NOT NULL,\n\t`created_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+        "CREATE UNIQUE INDEX `user_discord_links_discord_id_unique` ON `user_discord_links` (`discord_id`);"
+      ]
     }
   ]
 }

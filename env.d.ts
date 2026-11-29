@@ -84,6 +84,9 @@ interface CloudflareEnv {
 	CF_ACCOUNT_ID?: string;
 	/** Public origin of this install (https://mail.example.com) when it sits behind a proxy. */
 	APP_URL?: string;
+	/** VLRL: Discord OAuth application for "Sign in with Discord"; the button shows only when both are set. */
+	DISCORD_CLIENT_ID?: string;
+	DISCORD_CLIENT_SECRET?: string;
 	/** Node runtime only: set when a reverse proxy terminates TLS, so x-forwarded-proto is trusted. */
 	TRUST_PROXY?: string;
 	/** VAPID public key (uncompressed P-256 point, URL-safe base64) for Web Push. */

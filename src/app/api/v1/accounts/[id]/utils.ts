@@ -10,6 +10,7 @@ import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { AccountSecurityChangedError, PasskeyOnlyPasswordError, selectAccountById, updateAccountCredentials } from "@/app/api/accounts/[id]/utils";
 import { deleteUserSessions } from "@/lib/auth/session";
 import { createAuditLog } from "@/lib/mailboxes/audit";
+import { assertDiscordIdAvailable, DiscordIdTakenError, DiscordLinksUnavailableError, getDiscordId, setDiscordId } from "@/lib/auth/discord-links";
 import type { AdminAccountRouteParams } from "./types";
 
 export async function GET(request: Request, { params }: AdminAccountRouteParams) {
@@ -18,13 +19,16 @@ export async function GET(request: Request, { params }: AdminAccountRouteParams)
 	if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	if (!(await canManageAdminAccounts(env))) return NextResponse.json({ error: "A Pro or Team license is required to manage accounts" }, { status: 403 });
 	const { id } = await params;
-	const account = await selectAccountById(getDb(env), id);
+	const db = getDb(env);
+	const account = await selectAccountById(db, id);
 	if (!account || (account.id !== auth.userId && account.createdByUserId !== auth.userId)) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+	const discordId = await getDiscordId(db, id);
 	return NextResponse.json({ account: {
 		id: account.id, email: account.email, name: account.name, role: account.role,
 		disabled: account.disabled, canManageMailboxes: account.canManageMailboxes,
 		calendarEnabled: account.calendarEnabled, driveEnabled: account.driveEnabled,
 		forwardingEmail: account.forwardingEmail, hasAvatar: !!account.avatarKey,
+		discordId,
 	} });
 }
 
@@ -49,6 +53,28 @@ export async function PATCH(request: Request, { params }: AdminAccountRouteParam
 	// authority it already has to reset their password), never on its owner's own account.
 	if (account.id === auth.userId && parsed.data.forwardingEmail !== undefined && parsed.data.forwardingEmail !== account.forwardingEmail) {
 		return NextResponse.json({ error: "Change your own forwarding address from the web app, where it asks you to confirm it is you", code: "verification_required" }, { status: 403 });
+	}
+	// VLRL: link, relink or unlink the account's Discord id (unique across accounts).
+	const discordId = parsed.data.discordId;
+	const discordChanged = discordId !== undefined && discordId !== (await getDiscordId(db, id));
+	if (discordChanged) {
+		// Checked and written before anything else, so a refused link leaves the account untouched.
+		try {
+			if (discordId) await assertDiscordIdAvailable(db, discordId, id);
+			await setDiscordId(db, id, discordId);
+		} catch (error) {
+			if (error instanceof DiscordIdTakenError) return NextResponse.json({ error: error.message, code: "discord_id_taken" }, { status: 409 });
+			if (error instanceof DiscordLinksUnavailableError) return NextResponse.json({ error: error.message, code: "migration_required" }, { status: 503 });
+			throw error;
+		}
+		// The link is the account's sign-in identity: whoever held the old one is signed out at once.
+		await deleteUserSessions(env, id);
+		await createAuditLog(env, {
+			actorUserId: auth.userId,
+			targetUserId: id,
+			action: "auth.discord_link_changed",
+			metadata: { linked: !!discordId, ipAddress: request.headers.get("cf-connecting-ip") ?? "unknown" },
+		});
 	}
 	try {
 		await updateAccountCredentials(db, id, { name: parsed.data.name, password: parsed.data.password ?? null });

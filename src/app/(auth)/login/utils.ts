@@ -1,5 +1,6 @@
 import { persistAuthSession } from "@/lib/auth/client";
 import { startAuthentication } from "@simplewebauthn/browser";
+import type { TranslationKey } from "@/lib/i18n/types";
 import type { LoginResult } from "./types";
 
 type PasskeyOptions = {
@@ -90,4 +91,16 @@ export async function submitPasskeyMfa(challengeToken: string): Promise<{ ok: bo
 		body: JSON.stringify({ challengeToken, ceremonyToken: options.ceremonyToken, response }),
 	});
 	return { ok: res.ok, data: (await persistAuthSession(res)) as LoginResult };
+}
+
+/** VLRL: the message for a `/login?discord=<code>` redirect from the Discord callback. */
+export function discordErrorKey(code: string): TranslationKey {
+	switch (code) {
+		case "not_configured": return "auth.discordNotConfigured";
+		case "cancelled": return "auth.discordCancelled";
+		case "not_linked": return "auth.discordNotLinked";
+		case "account_disabled": return "authError.accountDisabled";
+		case "rate_limited": return "authError.rateLimited";
+		default: return "auth.discordFailed";
+	}
 }

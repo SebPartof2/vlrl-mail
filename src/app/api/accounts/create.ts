@@ -3,7 +3,7 @@ import { isUniqueConstraintError } from "@/lib/database-errors";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { domains, mailboxAliases, mailboxes, users } from "@/db/schema";
-import { hashPassword } from "@/lib/auth/password";
+import { hashPassword, PASSWORDLESS_PASSWORD_HASH } from "@/lib/auth/password";
 import { ensureBookingUsername } from "@/lib/booking/username";
 import { rollbackEmailRoutingRuleChanges } from "@/lib/cloudflare-api";
 import type { CfEmailRoutingRuleChange } from "@/lib/cloudflare-api.types";
@@ -12,6 +12,7 @@ import { newId } from "@/lib/ids";
 import { isReportAddressReserved } from "@/lib/deliverability/report-address";
 import { getAccountSeatError } from "@/lib/licenses/seats";
 import { ensureMailboxDomainRouting } from "@/lib/mailboxes/domain-addresses";
+import { assertDiscordIdAvailable, DiscordIdTakenError, DiscordLinksUnavailableError, linkDiscordIdStatement } from "@/lib/auth/discord-links";
 import type { CreateUserAccountInput } from "./types";
 import { accountListItemFromUser, domainOwnerIdsForAdmin, getDomainForAdmin } from "./utils";
 
@@ -54,6 +55,15 @@ export async function createAccountResponse(env: CloudflareEnv, actor: AccountAd
 	}
 	const [registered] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
 	if (registered) return NextResponse.json({ error: "Email already registered" }, { status: 409 });
+	if (input.discordId) {
+		try {
+			await assertDiscordIdAvailable(db, input.discordId);
+		} catch (error) {
+			if (error instanceof DiscordIdTakenError) return NextResponse.json({ error: error.message, code: "discord_id_taken" }, { status: 409 });
+			if (error instanceof DiscordLinksUnavailableError) return NextResponse.json({ error: error.message, code: "migration_required" }, { status: 503 });
+			throw error;
+		}
+	}
 	// A subquery avoids one bound parameter per selected domain.
 	const ownedDomainIds = db.select({ id: domains.id }).from(domains).where(inArray(domains.userId, domainOwnerIds));
 	const [existingMailboxes, existingAliases] = await Promise.all([
@@ -71,10 +81,11 @@ export async function createAccountResponse(env: CloudflareEnv, actor: AccountAd
 	let inserted = false;
 	try {
 		const accountInsert = db.insert(users).values({
-			id: userId, email, passwordHash: hashPassword(input.password), name: username,
+			id: userId, email, passwordHash: input.password ? hashPassword(input.password) : PASSWORDLESS_PASSWORD_HASH, name: username,
 			role: input.role, createdByUserId: adminUserId, remoteContentMode: "ask",
 		}).returning();
 		const mailboxInsert = db.insert(mailboxes).values(mailbox);
+		const discordInserts = input.discordId ? [linkDiscordIdStatement(db, userId, input.discordId)] : [];
 		// Seven bound columns per alias — the four fields below plus the
 		// created_at, enabled and masked defaults: 14 rows fit D1's 100-parameter limit.
 		const aliasInserts = Array.from({ length: Math.ceil(input.aliases.length / 14) }, (_, index) =>
@@ -83,11 +94,11 @@ export async function createAccountResponse(env: CloudflareEnv, actor: AccountAd
 			}))),
 		);
 		// D1 batches are atomic: aliases and their owner either all exist or none do.
-		const [accounts] = await db.batch([accountInsert, mailboxInsert, ...aliasInserts]);
+		const [accounts] = await db.batch([accountInsert, mailboxInsert, ...discordInserts, ...aliasInserts]);
 		inserted = true;
 		await ensureBookingUsername(env, userId, email);
 		await ensureMailboxDomainRouting(env, db, mailbox, changes);
-		return NextResponse.json({ account: accountListItemFromUser(accounts[0]) }, { status: 201 });
+		return NextResponse.json({ account: { ...accountListItemFromUser(accounts[0]), discordId: input.discordId ?? null } }, { status: 201 });
 	} catch (error) {
 		const cleanup = await Promise.allSettled([
 			rollbackEmailRoutingRuleChanges(env, changes),

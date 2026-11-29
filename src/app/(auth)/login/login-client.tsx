@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TurnstileField } from "@/components/auth/turnstile";
 import { authErrorText } from "@/lib/auth/error-messages";
+import { discordErrorKey } from "./utils";
 import { isPasskeyCancellation } from "@/lib/auth/webauthn/browser-errors";
 import {
 	finishPasskeyLogin,
@@ -27,10 +28,10 @@ import {
 	submitPasskeyMfa,
 } from "./utils";
 
-export function LoginClient({ adding = false }: { adding?: boolean }) {
+export function LoginClient({ adding = false, discordEnabled = false, discordError = null }: { adding?: boolean; discordEnabled?: boolean; discordError?: string | null }) {
   const { t } = useLanguage();
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => (discordError ? t(discordErrorKey(discordError)) : null));
   const [loading, setLoading] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Set once the password is accepted for an account with a second factor.
@@ -270,6 +271,19 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           : t("auth.signInDescription")
       }
     >
+      {discordEnabled && (
+        // A plain GET form: a full page load the start route redirects to Discord, with or without JavaScript.
+        <form method="get" action="/api/auth/discord" className="mb-5 space-y-5">
+          <Button
+            type="submit"
+            className="h-11 w-full rounded-full bg-[#5865F2] px-6 text-white hover:bg-[#4752C4] active:scale-[0.98]"
+            disabled={loading}
+          >
+            {t("auth.discordSignIn")}
+          </Button>
+          <p className="text-center text-xs uppercase tracking-wide text-neutral-400">{t("passkey.or")}</p>
+        </form>
+      )}
       <form method="post" onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email">{t("auth.email")}</Label>

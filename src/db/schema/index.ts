@@ -236,6 +236,21 @@ export const contacts = sqliteTable(
 
 /** Address-book fields an import brought in (phones, addresses, organization...), JSON. Kept out of `contacts`,
  *  which inbound mail selects whole, so a deploy before this migration cannot break delivery. */
+/**
+ * VLRL: the Discord user id (snowflake) the core system linked to an account; "Sign in with Discord"
+ * looks the account up by it. A table of its own, not a `users` column, so authentication keeps
+ * working on a database where this migration is not applied yet.
+ */
+export const userDiscordLinks = sqliteTable("user_discord_links", {
+	userId: text("user_id")
+		.primaryKey()
+		.references(() => users.id, { onDelete: "cascade" }),
+	discordId: text("discord_id").notNull().unique(),
+	createdAt: timestamp("created_at")
+		.notNull()
+		.$defaultFn(() => new Date()),
+});
+
 export const contactDetails = sqliteTable("contact_details", {
 	contactId: text("contact_id")
 		.primaryKey()

@@ -4,6 +4,7 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { hasAdminAccount } from "@/lib/auth/setup";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { getEnv } from "@/lib/cloudflare";
+import { getDiscordConfig } from "@/lib/auth/discord-utils";
 import { authPageMetadata } from "../auth-metadata";
 import { LoginClient } from "./login-client";
 
@@ -11,8 +12,9 @@ export const dynamic = "force-dynamic";
 
 export const generateMetadata = () => authPageMetadata("auth.signIn");
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
-	const adding = (await searchParams).add === "1";
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ add?: string; discord?: string }> }) {
+	const { add, discord } = await searchParams;
+	const adding = add === "1";
 	const env = getEnv();
 	if (!(await hasAdminAccount(env))) redirect("/setup");
 	const cookieStore = await cookies();
@@ -21,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
 	return (
 		<AuthGuard mode="public" allowAuthenticated={adding}>
-			<LoginClient adding={adding} />
+			<LoginClient adding={adding} discordEnabled={!!getDiscordConfig(env)} discordError={discord ?? null} />
 		</AuthGuard>
 	);
 }

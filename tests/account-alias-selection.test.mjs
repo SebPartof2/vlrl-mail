@@ -249,6 +249,33 @@ test("account creation ignores the stored license state and seat limit", async (
 	assert.equal((await f.post("api", { username: "past-seat-limit" })).status, 201);
 });
 
+// VLRL: the core system creates Discord-only accounts; the Discord id is unique across accounts.
+test("an account can be created with a Discord id and no password, and a Discord id links to one account", async (t) => {
+	const f = await fixture(t);
+	const discordId = "123456789012345678";
+	const created = await f.post("api", { username: "racer", password: undefined, discordId });
+	assert.equal(created.status, 201);
+	assert.equal((await created.json()).account.discordId, discordId);
+	const row = f.database.db.prepare("SELECT l.discord_id, u.password_hash FROM users u JOIN user_discord_links l ON l.user_id = u.id WHERE u.email LIKE 'racer@%'").get();
+	assert.equal(row.discord_id, discordId);
+	assert.ok(!row.password_hash.startsWith("$2"), "no usable password hash is stored");
+	const duplicate = await f.post("api", { username: "racer-two", password: undefined, discordId });
+	assert.equal(duplicate.status, 409);
+	assert.equal((await duplicate.json()).code, "discord_id_taken");
+	assert.equal((await f.post("api", { username: "nobody", password: undefined })).status, 400, "a password or a Discord id is required");
+	assert.equal((await f.post("api", { username: "bad-id", password: undefined, discordId: "not-a-snowflake" })).status, 400);
+	assert.equal(f.database.db.prepare("SELECT count(*) AS n FROM users WHERE email LIKE 'racer-two@%'").get().n, 0, "a refused link creates no account");
+});
+
+test("before the Discord migration, ordinary account creation works and a Discord id is refused with 503", async (t) => {
+	const f = await fixture(t);
+	f.database.db.exec("DROP TABLE user_discord_links");
+	assert.equal((await f.post("api", { username: "plain" })).status, 201);
+	const refused = await f.post("api", { username: "linked", password: undefined, discordId: "123456789012345678" });
+	assert.equal(refused.status, 503);
+	assert.equal((await refused.json()).code, "migration_required");
+});
+
 for (const separateDomains of [false, true]) {
 	test(`more than 50 aliases on ${separateDomains ? "separate domains" : "one domain"} stay within database parameter limits`, async (t) => {
 		const f = await fixture(t);

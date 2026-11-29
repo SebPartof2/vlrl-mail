@@ -253,8 +253,13 @@ export const mailboxSchema = z.object({
 	type: z.enum(["personal", "shared"]).optional(),
 });
 
+/** VLRL: a Discord user id (a snowflake: 17 to 20 digits). */
+export const discordIdSchema = z.string().trim().regex(/^\d{17,20}$/, "Enter a Discord user id (17 to 20 digits)");
+
 export const updateManagedAccountSchema = z.object({
 	name: z.string().trim().min(1).max(100),
+	/** VLRL: link a Discord user id, or null to unlink. Changing it signs the account out everywhere. */
+	discordId: discordIdSchema.nullable().optional(),
 	role: z.enum(["admin", "user"]),
 	disabled: z.boolean(),
 	canManageMailboxes: z.boolean(),
@@ -323,12 +328,14 @@ export const updateMailboxAliasSchema = z.object({
 export const createUserAccountSchema = z.object({
 	username: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
 	domainId: z.string().min(1),
-	password: z.string().min(8).max(128),
+	// VLRL: optional when discordId is set; the account then signs in with Discord only.
+	password: z.string().min(8).max(128).optional(),
+	discordId: discordIdSchema.optional(),
 	role: z.enum(["admin", "user"]).default("user"),
 	// Existing API/MCP clients retain the previous behavior when this is omitted.
 	useAllDomains: z.boolean().default(true),
 	aliases: z.array(createMailboxAliasSchema).default([]),
-});
+}).refine((input) => !!input.password || !!input.discordId, { message: "Provide a password or a discordId", path: ["password"] });
 
 export const updateAccountSchema = z.object({
 	email: z.string().email().optional(),
