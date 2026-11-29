@@ -272,17 +272,15 @@ export function LoginClient({ adding = false, discordEnabled = false, discordErr
       }
     >
       {discordEnabled && (
-        // A plain GET form: a full page load the start route redirects to Discord, with or without JavaScript.
-        <form method="get" action="/api/auth/discord" className="mb-5 space-y-5">
-          <Button
-            type="submit"
-            className="h-11 w-full rounded-full bg-[#5865F2] px-6 text-white hover:bg-[#4752C4] active:scale-[0.98]"
-            disabled={loading}
-          >
-            {t("auth.discordSignIn")}
+        <div className="mb-5 space-y-5">
+          {/* A plain link, not a form: the start route redirects to discord.com, and the page's CSP
+              `form-action 'self'` makes Safari and Chrome cancel a form submission that redirects off-site. */}
+          <Button asChild className="h-11 w-full rounded-full bg-[#5865F2] px-6 text-white hover:bg-[#4752C4] active:scale-[0.98]">
+            {/* eslint-disable-next-line next/no-html-link-for-pages -- an API route that redirects to Discord, not a page */}
+            <a href="/api/auth/discord">{t("auth.discordSignIn")}</a>
           </Button>
           <p className="text-center text-xs uppercase tracking-wide text-neutral-400">{t("passkey.or")}</p>
-        </form>
+        </div>
       )}
       <form method="post" onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-2">
