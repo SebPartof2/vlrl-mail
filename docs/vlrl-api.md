@@ -118,7 +118,29 @@ Delete the alias from the old holder's mailbox, then create it on the new holder
 
 ## Accounts
 
-Scope: `accounts`.
+Scope: `accounts`. Every example below is a real response from VLRL Mail. They share one set of ids: the primary admin `usr_V1StGXR8_Z5jdHi6B-myT`, staff member `jsmith` (`usr_ohB2Ub4VjiRJwQLZnDUw-`, mailbox `mbx_tgiQUIzdgHnqduQhVJ3ru`), staff member `adoe` (`usr_pcwddLAvs2U9p02hxpK3f`, mailbox `mbx_SmQu9qAN_zCfGZb9LAD_5`) and the domain `vlrl.example` (`dom_Uakgb_J5m9g-0JDMbcJqL`).
+
+### Account object
+
+`POST /api/v1/accounts` and `GET /api/v1/accounts` return this shape (`GET /api/v1/accounts/{accountId}` returns a [shorter one](#get-an-account)):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Account id (`usr_…`) |
+| `email` | string | Primary address, `username@domain` |
+| `name` | string | Display name; the username unless changed |
+| `resetEmail` | string or null | Recovery address for password resets (unused for Discord-only accounts) |
+| `role` | `"user"` or `"admin"` | |
+| `isPrimaryAdmin` | boolean | `true` only for the admin created at setup |
+| `disabled` | boolean | `true` while suspended |
+| `hasAvatar` | boolean | |
+| `canManageMailboxes`, `canManageDomains`, `canManageUsers` | boolean | Admin delegation flags; `false` for staff |
+| `calendarEnabled`, `driveEnabled` | boolean | Whether those apps are on for the account. New accounts have Drive off |
+| `createdAt` | string | ISO 8601, UTC |
+| `lastSignInAt` | string or null | Last sign-in by any method |
+| `deletedAt` | string or null | Set when an admin deleted the account in the dashboard (restorable for 20 days) |
+| `discordId` | string or null | The linked Discord user id |
+| `mailboxId` | string | Only in the `POST` response: the new account's mailbox |
 
 ### List accounts
 
@@ -127,15 +149,37 @@ GET /api/v1/accounts
 GET /api/v1/accounts?discordId=123456789012345678
 ```
 
-`200`:
+Lists every account the key manages, including the primary admin's own. With `?discordId=`, returns the linked account or an empty list.
+
+`200 OK`
 
 ```json
 {
   "accounts": [
     {
-      "id": "usr_…",
+      "id": "usr_V1StGXR8_Z5jdHi6B-myT",
+      "email": "admin@vlrl.example",
+      "name": "admin",
+      "resetEmail": null,
+      "role": "admin",
+      "isPrimaryAdmin": true,
+      "disabled": false,
+      "hasAvatar": false,
+      "canManageMailboxes": false,
+      "canManageDomains": false,
+      "canManageUsers": false,
+      "calendarEnabled": true,
+      "driveEnabled": true,
+      "createdAt": "2026-11-26T18:00:00.000Z",
+      "lastSignInAt": null,
+      "deletedAt": null,
+      "discordId": null
+    },
+    {
+      "id": "usr_ohB2Ub4VjiRJwQLZnDUw-",
       "email": "jsmith@vlrl.example",
       "name": "jsmith",
+      "resetEmail": null,
       "role": "user",
       "isPrimaryAdmin": false,
       "disabled": false,
@@ -145,28 +189,35 @@ GET /api/v1/accounts?discordId=123456789012345678
       "canManageUsers": false,
       "calendarEnabled": true,
       "driveEnabled": false,
-      "createdAt": "2026-11-29T12:00:00.000Z",
-      "lastSignInAt": "2026-11-29T12:05:00.000Z",
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "lastSignInAt": null,
       "deletedAt": null,
-      "resetEmail": null,
       "discordId": "123456789012345678"
     }
   ]
 }
 ```
 
+`200 OK`, `?discordId=` with no linked account:
+
+```json
+{
+  "accounts": []
+}
+```
+
 ### Get an account
 
 ```http
-GET /api/v1/accounts/{accountId}
+GET /api/v1/accounts/usr_ohB2Ub4VjiRJwQLZnDUw-
 ```
 
-`200`:
+`200 OK`
 
 ```json
 {
   "account": {
-    "id": "usr_…",
+    "id": "usr_ohB2Ub4VjiRJwQLZnDUw-",
     "email": "jsmith@vlrl.example",
     "name": "jsmith",
     "role": "user",
@@ -181,10 +232,26 @@ GET /api/v1/accounts/{accountId}
 }
 ```
 
+`404 Not Found`, unknown id or an account this key does not manage:
+
+```json
+{
+  "error": "Account not found"
+}
+```
+
 ### Create an account
 
 ```http
 POST /api/v1/accounts
+Content-Type: application/json
+
+{
+  "username": "jsmith",
+  "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+  "discordId": "123456789012345678",
+  "useAllDomains": false
+}
 ```
 
 | Field | Type | Required | Notes |
@@ -197,28 +264,124 @@ POST /api/v1/accounts
 | `aliases` | array of `{ domainId, localPart }` | no | Extra addresses created together with the account |
 | `role` | `"user"` or `"admin"` | no, defaults to `"user"` | Only the primary admin's key may create admins; keep staff as `"user"` |
 
-`201`: `{ "account": { …same fields as in the list…, "mailboxId": "mbx_…", "discordId": "…" } }`
+New accounts start with **Drive turned off**; send `"driveEnabled": true` in an [account update](#update-an-account) to give someone Drive. Creation is all-or-nothing: if any address is taken or the Cloudflare mail routing cannot be set up, nothing is created.
 
-New accounts start with **Drive turned off**; send `"driveEnabled": true` in an [account update](#update-an-account) to give someone Drive.
+`201 Created`
 
-Creation is all-or-nothing: if any address is taken or the Cloudflare mail routing cannot be set up, nothing is created.
+```json
+{
+  "account": {
+    "id": "usr_ohB2Ub4VjiRJwQLZnDUw-",
+    "email": "jsmith@vlrl.example",
+    "name": "jsmith",
+    "resetEmail": null,
+    "role": "user",
+    "isPrimaryAdmin": false,
+    "disabled": false,
+    "hasAvatar": false,
+    "canManageMailboxes": false,
+    "canManageDomains": false,
+    "canManageUsers": false,
+    "calendarEnabled": true,
+    "driveEnabled": false,
+    "createdAt": "2026-11-29T01:37:23.000Z",
+    "lastSignInAt": null,
+    "deletedAt": null,
+    "mailboxId": "mbx_tgiQUIzdgHnqduQhVJ3ru",
+    "discordId": "123456789012345678"
+  }
+}
+```
 
-| Status | `code` | Meaning |
-| --- | --- | --- |
-| `400` | | Invalid body (see [Errors](#errors)); also when neither `password` nor `discordId` is given |
-| `404` | | Domain not found |
-| `409` | `discord_id_taken` | The Discord id is already linked to another account |
-| `409` | | `Email already registered`, or an address is already a mailbox or alias |
-| `502` | | Cloudflare routing failed; nothing was created, retry |
-| `503` | `migration_required` | The Discord-link database update has not been applied yet (an admin clicks **Update database**) |
+`409 Conflict`, the Discord id is already linked to another account:
+
+```json
+{
+  "error": "This Discord account is already linked to another account",
+  "code": "discord_id_taken"
+}
+```
+
+`409 Conflict`, the username is taken on that domain (no `code`):
+
+```json
+{
+  "error": "Email already registered"
+}
+```
+
+Other `409` messages without a `code`: `"An email address is already assigned to a mailbox or alias"` (the username or an alias in `aliases` is already someone's alias) and `"This address is reserved for DMARC reports"`.
+
+`400 Bad Request`, neither `password` nor `discordId`:
+
+```json
+{
+  "error": {
+    "formErrors": [],
+    "fieldErrors": {
+      "password": [
+        "Provide a password or a discordId"
+      ]
+    }
+  }
+}
+```
+
+`400 Bad Request`, `discordId` sent as a number instead of a string:
+
+```json
+{
+  "error": {
+    "formErrors": [],
+    "fieldErrors": {
+      "discordId": [
+        "Invalid input: expected string, received number"
+      ]
+    }
+  }
+}
+```
+
+`404 Not Found`, unknown or inactive `domainId`:
+
+```json
+{
+  "error": "Domain not found"
+}
+```
+
+`502 Bad Gateway`, Cloudflare routing failed and nothing was created; retry:
+
+```json
+{
+  "error": "Failed to create account mailbox routing. Please try again."
+}
+```
+
+`503 Service Unavailable`, the Discord-link database update is not applied yet (a VLRL Mail admin clicks **Update database**):
+
+```json
+{
+  "error": "Apply the pending database migrations to use Discord sign-in",
+  "code": "migration_required"
+}
+```
 
 ### Update an account
 
 ```http
-PATCH /api/v1/accounts/{accountId}
+PATCH /api/v1/accounts/usr_ohB2Ub4VjiRJwQLZnDUw-
+Content-Type: application/json
+
+{
+  "name": "jsmith",
+  "role": "user",
+  "disabled": true,
+  "canManageMailboxes": false
+}
 ```
 
-`name`, `role`, `disabled` and `canManageMailboxes` are **required on every PATCH** (the endpoint replaces them). Get the account first and send its current values back with your change. Other fields are optional and left alone when omitted.
+`name`, `role`, `disabled` and `canManageMailboxes` are **required on every PATCH** (the endpoint replaces them). [Get the account](#get-an-account) first and send its current values back with your change. Other fields are optional and left alone when omitted.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -227,55 +390,168 @@ PATCH /api/v1/accounts/{accountId}
 | `disabled` | boolean | Required. `true` suspends the account ([what that does](#suspend-someone)) |
 | `canManageMailboxes` | boolean | Required. Keep `false` for staff |
 | `discordId` | string or `null` | Relink or unlink; a change signs the account out everywhere |
-| `calendarEnabled`, `driveEnabled` | boolean | Hide or show those apps for the account. Drive is off for new accounts |
+| `calendarEnabled`, `driveEnabled` | boolean | Turn those apps on or off for the account. Drive is off for new accounts |
 | `forwardingEmail` | string or `null` | Forward a copy of their mail to an outside address |
 | `password` | string | Sets a password and signs them out everywhere |
 
-`200`: `{ "ok": true }`
+`200 OK`
 
-| Status | `code` | Meaning |
-| --- | --- | --- |
-| `400` | | Invalid body, including a malformed `discordId` |
-| `403` | | The key may not manage this account (for example another admin) |
-| `404` | | Account not found, or not managed by this key |
-| `409` | `discord_id_taken` | The Discord id is linked to another account; nothing was changed |
-| `503` | `migration_required` | Discord links are not available until **Update database** is applied |
+```json
+{
+  "ok": true
+}
+```
+
+The response carries no account; [get it](#get-an-account) again to see the result. After the suspension above:
+
+```json
+{
+  "account": {
+    "id": "usr_ohB2Ub4VjiRJwQLZnDUw-",
+    "email": "jsmith@vlrl.example",
+    "name": "jsmith",
+    "role": "user",
+    "disabled": true,
+    "canManageMailboxes": false,
+    "calendarEnabled": true,
+    "driveEnabled": false,
+    "forwardingEmail": null,
+    "hasAvatar": false,
+    "discordId": "123456789012345678"
+  }
+}
+```
+
+`400 Bad Request`, required fields missing (here only `{ "disabled": true }` was sent):
+
+```json
+{
+  "error": {
+    "formErrors": [],
+    "fieldErrors": {
+      "name": [
+        "Invalid input: expected string, received undefined"
+      ],
+      "role": [
+        "Invalid option: expected one of \"admin\"|\"user\""
+      ],
+      "canManageMailboxes": [
+        "Invalid input: expected boolean, received undefined"
+      ]
+    }
+  }
+}
+```
+
+`409 Conflict`, `discordId` is linked to another account; nothing was changed:
+
+```json
+{
+  "error": "This Discord account is already linked to another account",
+  "code": "discord_id_taken"
+}
+```
+
+`404 Not Found`, unknown id or an account this key does not manage:
+
+```json
+{
+  "error": "Account not found"
+}
+```
+
+`403 Forbidden`, changing an admin account (or making someone an admin) with a key that does not belong to the primary admin:
+
+```json
+{
+  "error": "Only the primary admin can manage admin accounts"
+}
+```
+
+`503 Service Unavailable`, `discordId` sent before the Discord-link database update is applied:
+
+```json
+{
+  "error": "Apply the pending database migrations to use Discord sign-in",
+  "code": "migration_required"
+}
+```
 
 ## Aliases
 
 Scope: `mailboxes`. An alias is an extra address delivered to the same mailbox, which the person can also send from. `{mailboxId}` is the `mailboxId` returned when the account was created (or found with [`GET /api/v1/mailboxes`](#list-mailboxes)).
 
-Alias object:
+### Alias object
 
-```json
-{
-  "id": "als_…",
-  "address": "stewards@vlrl.example",
-  "localPart": "stewards",
-  "domainId": "dom_…",
-  "hostname": "vlrl.example",
-  "label": "Race Control",
-  "enabled": true,
-  "masked": false,
-  "createdAt": "2026-11-29T12:00:00.000Z"
-}
-```
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Alias id (`als_…`) |
+| `address` | string | The full address |
+| `localPart`, `hostname` | string | The two halves of the address |
+| `domainId` | string | |
+| `label` | string or null | Display name used when sending from this address, for example `Race Control <stewards@vlrl.example>` |
+| `enabled` | boolean | `false` while paused |
+| `masked` | boolean | `true` for a generated random address |
+| `createdAt` | string | ISO 8601, UTC |
 
-`label`, when set, is the display name used when the person sends from that address (for example `Race Control <stewards@vlrl.example>`).
+Every alias call that succeeds also returns `aliases`: all of the mailbox's aliases after the change.
 
 ### List aliases
 
 ```http
-GET /api/v1/mailboxes/{mailboxId}/aliases
+GET /api/v1/mailboxes/mbx_tgiQUIzdgHnqduQhVJ3ru/aliases
 ```
 
-`200`: `{ "aliases": [ …alias objects… ] }`
+`200 OK`
+
+```json
+{
+  "aliases": [
+    {
+      "id": "als_TS-GnHkWvRlvBi6spwSbb",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "stewards",
+      "hostname": "vlrl.example",
+      "label": "Race Control",
+      "enabled": true,
+      "masked": false,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "stewards@vlrl.example"
+    },
+    {
+      "id": "als_UFcNByENUHqqQ5Hrh1dht",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "beqpmupt4k",
+      "hostname": "vlrl.example",
+      "label": "Sign-ups",
+      "enabled": true,
+      "masked": true,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "beqpmupt4k@vlrl.example"
+    }
+  ]
+}
+```
+
+`404 Not Found`, unknown mailbox or one this key does not manage (same for every alias call):
+
+```json
+{
+  "error": "Mailbox not found"
+}
+```
 
 ### Create an alias
 
 ```http
-POST /api/v1/mailboxes/{mailboxId}/aliases
-{ "domainId": "dom_…", "localPart": "stewards", "label": "Race Control" }
+POST /api/v1/mailboxes/mbx_tgiQUIzdgHnqduQhVJ3ru/aliases
+Content-Type: application/json
+
+{
+  "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+  "localPart": "stewards",
+  "label": "Race Control"
+}
 ```
 
 | Field | Type | Notes |
@@ -283,24 +559,141 @@ POST /api/v1/mailboxes/{mailboxId}/aliases
 | `domainId` | string | Required. Must be an active domain |
 | `localPart` | string | Required unless `generate` is `true` |
 | `label` | string, up to 100 chars | Optional sender display name |
-| `generate` | boolean | `true` creates a random address (for example `k7m2p9xq4t@…`) instead of `localPart` |
+| `generate` | boolean | `true` creates a random address instead of `localPart` |
 
-`201`: `{ "alias": { … }, "aliases": [ …all aliases of the mailbox… ] }`
+`201 Created`
 
-| Status | `code` | Meaning |
-| --- | --- | --- |
-| `400` | | Invalid body |
-| `404` | | Mailbox not found or not managed by this key |
-| `404` | `domain_not_found` | Domain not found or not active |
-| `409` | `address_taken` | A mailbox or alias already uses the address (including dot and `+tag` variants) |
-| `409` | `address_reserved` | The address is reserved for DMARC reports |
-| `502` | `routing_failed` | Cloudflare routing failed; the alias was not created, retry |
+```json
+{
+  "alias": {
+    "id": "als_TS-GnHkWvRlvBi6spwSbb",
+    "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+    "localPart": "stewards",
+    "hostname": "vlrl.example",
+    "label": "Race Control",
+    "enabled": true,
+    "masked": false,
+    "createdAt": "2026-11-29T01:37:23.000Z",
+    "address": "stewards@vlrl.example"
+  },
+  "aliases": [
+    {
+      "id": "als_TS-GnHkWvRlvBi6spwSbb",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "stewards",
+      "hostname": "vlrl.example",
+      "label": "Race Control",
+      "enabled": true,
+      "masked": false,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "stewards@vlrl.example"
+    }
+  ]
+}
+```
+
+`201 Created`, with `{ "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL", "generate": true, "label": "Sign-ups" }`:
+
+```json
+{
+  "alias": {
+    "id": "als_UFcNByENUHqqQ5Hrh1dht",
+    "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+    "localPart": "beqpmupt4k",
+    "hostname": "vlrl.example",
+    "label": "Sign-ups",
+    "enabled": true,
+    "masked": true,
+    "createdAt": "2026-11-29T01:37:23.000Z",
+    "address": "beqpmupt4k@vlrl.example"
+  },
+  "aliases": [
+    {
+      "id": "als_TS-GnHkWvRlvBi6spwSbb",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "stewards",
+      "hostname": "vlrl.example",
+      "label": "Race Control",
+      "enabled": true,
+      "masked": false,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "stewards@vlrl.example"
+    },
+    {
+      "id": "als_UFcNByENUHqqQ5Hrh1dht",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "beqpmupt4k",
+      "hostname": "vlrl.example",
+      "label": "Sign-ups",
+      "enabled": true,
+      "masked": true,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "beqpmupt4k@vlrl.example"
+    }
+  ]
+}
+```
+
+`409 Conflict`, the address belongs to a mailbox (here `adoe@`); for another alias the message is `"An alias already uses this address"`:
+
+```json
+{
+  "error": "A mailbox already uses this address",
+  "code": "address_taken"
+}
+```
+
+`409 Conflict`, reserved for DMARC reports:
+
+```json
+{
+  "error": "This address is reserved for DMARC reports",
+  "code": "address_reserved"
+}
+```
+
+`404 Not Found`, unknown or inactive domain:
+
+```json
+{
+  "error": "Domain not found or not active",
+  "code": "domain_not_found"
+}
+```
+
+`400 Bad Request`, `localPart` with a space:
+
+```json
+{
+  "error": {
+    "formErrors": [],
+    "fieldErrors": {
+      "localPart": [
+        "Invalid string: must match pattern /^[a-zA-Z0-9._%+-]+$/"
+      ]
+    }
+  }
+}
+```
+
+`502 Bad Gateway`, Cloudflare routing failed; the alias was not created, retry:
+
+```json
+{
+  "error": "Failed to create the Cloudflare Email Routing rule for this alias. Please try again.",
+  "code": "routing_failed"
+}
+```
 
 ### Update an alias
 
 ```http
-PATCH /api/v1/mailboxes/{mailboxId}/aliases/{aliasId}
-{ "enabled": false }
+PATCH /api/v1/mailboxes/mbx_tgiQUIzdgHnqduQhVJ3ru/aliases/als_TS-GnHkWvRlvBi6spwSbb
+Content-Type: application/json
+
+{
+  "enabled": false
+}
 ```
 
 | Field | Type | Notes |
@@ -308,19 +701,124 @@ PATCH /api/v1/mailboxes/{mailboxId}/aliases/{aliasId}
 | `label` | string or `null` | Change or clear the sender display name |
 | `enabled` | boolean | `false` stops mail to the address (it is rejected) and removes it from the person's "send as" list, but keeps the address reserved. `true` turns it back on |
 
-At least one field is required. `200`: `{ "alias": { … }, "aliases": [ … ] }`. A `502` with `routing_failed` when turning an alias back on means it is still off; retry.
+At least one field is required.
+
+`200 OK`
+
+```json
+{
+  "alias": {
+    "id": "als_TS-GnHkWvRlvBi6spwSbb",
+    "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+    "localPart": "stewards",
+    "hostname": "vlrl.example",
+    "label": "Race Control",
+    "enabled": false,
+    "masked": false,
+    "createdAt": "2026-11-29T01:37:23.000Z",
+    "address": "stewards@vlrl.example"
+  },
+  "aliases": [
+    {
+      "id": "als_TS-GnHkWvRlvBi6spwSbb",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "stewards",
+      "hostname": "vlrl.example",
+      "label": "Race Control",
+      "enabled": false,
+      "masked": false,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "stewards@vlrl.example"
+    },
+    {
+      "id": "als_UFcNByENUHqqQ5Hrh1dht",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "beqpmupt4k",
+      "hostname": "vlrl.example",
+      "label": "Sign-ups",
+      "enabled": true,
+      "masked": true,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "beqpmupt4k@vlrl.example"
+    }
+  ]
+}
+```
+
+`400 Bad Request`, empty body:
+
+```json
+{
+  "error": "Nothing to update"
+}
+```
+
+`404 Not Found`, unknown alias, or an alias of a different mailbox:
+
+```json
+{
+  "error": "Alias not found"
+}
+```
+
+`502 Bad Gateway`, turning an alias back on and Cloudflare routing failed; it is still off, retry:
+
+```json
+{
+  "error": "Failed to restore the Cloudflare Email Routing rule for this alias. Please try again.",
+  "code": "routing_failed"
+}
+```
 
 ### Delete an alias
 
 ```http
-DELETE /api/v1/mailboxes/{mailboxId}/aliases/{aliasId}
+DELETE /api/v1/mailboxes/mbx_tgiQUIzdgHnqduQhVJ3ru/aliases/als_TS-GnHkWvRlvBi6spwSbb
 ```
 
-`200`: `{ "ok": true, "aliases": [ …remaining aliases… ] }`. The address becomes free for anyone. Mail already delivered through it stays in the mailbox. `502` with `routing_failed` means nothing was deleted; retry.
+The address becomes free for anyone. Mail already delivered through it stays in the mailbox.
+
+`200 OK`, with the remaining aliases:
+
+```json
+{
+  "ok": true,
+  "aliases": [
+    {
+      "id": "als_UFcNByENUHqqQ5Hrh1dht",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "beqpmupt4k",
+      "hostname": "vlrl.example",
+      "label": "Sign-ups",
+      "enabled": true,
+      "masked": true,
+      "createdAt": "2026-11-29T01:37:23.000Z",
+      "address": "beqpmupt4k@vlrl.example"
+    }
+  ]
+}
+```
+
+`404 Not Found`:
+
+```json
+{
+  "error": "Alias not found"
+}
+```
+
+`502 Bad Gateway`, Cloudflare routing failed; nothing was deleted, retry:
+
+```json
+{
+  "error": "Failed to remove the Cloudflare Email Routing rule for this alias. Please try again.",
+  "code": "routing_failed"
+}
+```
 
 ## Mailboxes
 
-Scope: `mailboxes`. Each account gets one mailbox when it is created. You only need these endpoints to find a mailbox id or to change its settings.
+Scope: `mailboxes`. Each account gets one mailbox when it is created. You only need these endpoints to find a mailbox id, read the domain id, or change mailbox settings.
 
 ### List mailboxes
 
@@ -328,33 +826,111 @@ Scope: `mailboxes`. Each account gets one mailbox when it is created. You only n
 GET /api/v1/mailboxes
 ```
 
-`200`: `{ "mailboxes": [ { "id": "mbx_…", "userId": "usr_…", "domainId": "dom_…", "localPart": "jsmith", "hostname": "vlrl.example", "displayName": "jsmith", "type": "personal", "disabled": false, "createdAt": "…" } ] }`
-
 Match `userId` to the account id to find someone's mailbox.
+
+`200 OK`
+
+```json
+{
+  "mailboxes": [
+    {
+      "id": "mbx_2Xk9pQwL7vRtY4nB8cZsM",
+      "userId": "usr_V1StGXR8_Z5jdHi6B-myT",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "admin",
+      "hostname": "vlrl.example",
+      "displayName": "admin",
+      "type": "personal",
+      "disabled": false,
+      "createdAt": "2026-11-26T18:00:00.000Z"
+    },
+    {
+      "id": "mbx_tgiQUIzdgHnqduQhVJ3ru",
+      "userId": "usr_ohB2Ub4VjiRJwQLZnDUw-",
+      "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+      "localPart": "jsmith",
+      "hostname": "vlrl.example",
+      "displayName": "jsmith",
+      "type": "personal",
+      "disabled": false,
+      "createdAt": "2026-11-29T01:37:23.000Z"
+    }
+  ]
+}
+```
 
 ### Get a mailbox
 
 ```http
-GET /api/v1/mailboxes/{mailboxId}
+GET /api/v1/mailboxes/mbx_tgiQUIzdgHnqduQhVJ3ru
+```
+
+Unlike the list, this has `useAllDomains` but no `hostname`.
+
+`200 OK`
+
+```json
+{
+  "mailbox": {
+    "id": "mbx_tgiQUIzdgHnqduQhVJ3ru",
+    "userId": "usr_ohB2Ub4VjiRJwQLZnDUw-",
+    "domainId": "dom_Uakgb_J5m9g-0JDMbcJqL",
+    "localPart": "jsmith",
+    "displayName": "jsmith",
+    "type": "personal",
+    "disabled": false,
+    "useAllDomains": false,
+    "createdAt": "2026-11-29T01:37:23.000Z"
+  }
+}
+```
+
+`404 Not Found`:
+
+```json
+{
+  "error": "Mailbox not found"
+}
 ```
 
 ### Update a mailbox
 
 ```http
-PATCH /api/v1/mailboxes/{mailboxId}
-{ "displayName": "John Smith" }
+PATCH /api/v1/mailboxes/mbx_tgiQUIzdgHnqduQhVJ3ru
+Content-Type: application/json
+
+{
+  "displayName": "John Smith"
+}
 ```
 
-Optional fields: `displayName` (the name on sent mail), `signature`, `autoReplyEnabled`, `autoReplySubject`, `autoReplyBody`, `useAllDomains`. `200`: `{ "ok": true }`.
+Optional fields: `displayName` (the name on sent mail), `signature`, `autoReplyEnabled`, `autoReplySubject`, `autoReplyBody`, `useAllDomains`.
+
+`200 OK`
+
+```json
+{
+  "ok": true
+}
+```
 
 Do not call `DELETE /api/v1/mailboxes/{mailboxId}` for staff: it deletes the mailbox and all its mail. Suspend the account instead.
 
 ## Errors
 
-Failures return a non-2xx status and a JSON body with `error`. For invalid input (`400`) `error` is an object describing the problem fields:
+Failures return a non-2xx status and a JSON body with `error`. For invalid input (`400`) `error` is an object listing the problem fields; branch on the field names, not the message text, which comes from the validation library:
 
 ```json
-{ "error": { "formErrors": [], "fieldErrors": { "discordId": ["Enter a Discord user id (17 to 20 digits)"] } } }
+{
+  "error": {
+    "formErrors": [],
+    "fieldErrors": {
+      "discordId": [
+        "Invalid input: expected string, received number"
+      ]
+    }
+  }
+}
 ```
 
 Otherwise `error` is a message for logs, and `code`, when present, is the stable value to branch on:
@@ -368,13 +944,23 @@ Otherwise `error` is a message for logs, and `code`, when present, is the stable
 | `routing_failed` | 502 | Cloudflare did not accept the routing change; nothing changed | Retry with backoff |
 | `migration_required` | 503 | VLRL Mail needs **Update database** | Ask a VLRL Mail admin; retry later |
 
+`401 Unauthorized`, missing, wrong or revoked key, or a key without the needed scope:
+
+```json
+{
+  "error": "Unauthorized"
+}
+```
+
 | Status | Meaning |
 | --- | --- |
 | `401` | Missing, wrong or revoked key, or the key lacks the scope |
+| `403` | The key may not make this change (admin accounts) |
 | `404` | Not found, or not managed by this key (the API does not reveal which) |
 | `502` | A Cloudflare call failed; safe to retry |
+| `503` | VLRL Mail needs a database update |
 
-Requests are not idempotent by key. Before retrying a create after a timeout, check whether it succeeded (`GET /api/v1/accounts?discordId=…`, or list the mailbox's aliases); a retried create that already succeeded answers `409`.
+Requests are not idempotent. Before retrying a create after a timeout, check whether it succeeded (`GET /api/v1/accounts?discordId=…`, or list the mailbox's aliases); a retried create that already succeeded answers `409`.
 
 ## Example client (TypeScript)
 
