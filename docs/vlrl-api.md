@@ -144,7 +144,7 @@ GET /api/v1/accounts?discordId=123456789012345678
       "canManageDomains": false,
       "canManageUsers": false,
       "calendarEnabled": true,
-      "driveEnabled": true,
+      "driveEnabled": false,
       "createdAt": "2026-11-29T12:00:00.000Z",
       "lastSignInAt": "2026-11-29T12:05:00.000Z",
       "deletedAt": null,
@@ -173,7 +173,7 @@ GET /api/v1/accounts/{accountId}
     "disabled": false,
     "canManageMailboxes": false,
     "calendarEnabled": true,
-    "driveEnabled": true,
+    "driveEnabled": false,
     "forwardingEmail": null,
     "hasAvatar": false,
     "discordId": "123456789012345678"
@@ -198,6 +198,8 @@ POST /api/v1/accounts
 | `role` | `"user"` or `"admin"` | no, defaults to `"user"` | Only the primary admin's key may create admins; keep staff as `"user"` |
 
 `201`: `{ "account": { …same fields as in the list…, "mailboxId": "mbx_…", "discordId": "…" } }`
+
+New accounts start with **Drive turned off**; send `"driveEnabled": true` in an [account update](#update-an-account) to give someone Drive.
 
 Creation is all-or-nothing: if any address is taken or the Cloudflare mail routing cannot be set up, nothing is created.
 
@@ -225,7 +227,7 @@ PATCH /api/v1/accounts/{accountId}
 | `disabled` | boolean | Required. `true` suspends the account ([what that does](#suspend-someone)) |
 | `canManageMailboxes` | boolean | Required. Keep `false` for staff |
 | `discordId` | string or `null` | Relink or unlink; a change signs the account out everywhere |
-| `calendarEnabled`, `driveEnabled` | boolean | Hide or show those apps for the account |
+| `calendarEnabled`, `driveEnabled` | boolean | Hide or show those apps for the account. Drive is off for new accounts |
 | `forwardingEmail` | string or `null` | Forward a copy of their mail to an outside address |
 | `password` | string | Sets a password and signs them out everywhere |
 

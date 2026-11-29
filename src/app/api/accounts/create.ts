@@ -83,6 +83,8 @@ export async function createAccountResponse(env: CloudflareEnv, actor: AccountAd
 		const accountInsert = db.insert(users).values({
 			id: userId, email, passwordHash: input.password ? hashPassword(input.password) : PASSWORDLESS_PASSWORD_HASH, name: username,
 			role: input.role, createdByUserId: adminUserId, remoteContentMode: "ask",
+			// VLRL: Drive starts off for every new account; an admin can turn it on per account under Permissions.
+			driveEnabled: false,
 		}).returning();
 		const mailboxInsert = db.insert(mailboxes).values(mailbox);
 		const discordInserts = input.discordId ? [linkDiscordIdStatement(db, userId, input.discordId)] : [];
