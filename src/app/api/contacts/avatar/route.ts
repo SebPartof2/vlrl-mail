@@ -12,6 +12,7 @@ import { avatarKeyFor } from "@/app/api/profile/avatar/utils";
 import { getPersonalIdentityForAddress, syncPersonalIdentity } from "@/lib/profile/sync";
 import { contactAvatarKeyFor } from "./utils";
 import { addressesSeenInMailbox } from "../utils";
+import { getStaffAvatarKeys } from "@/lib/directory/service";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -24,14 +25,22 @@ export async function GET(request: Request) {
 	const db = getDb(env);
 	const access = await getMailboxAccessLevel(db, user, mailboxId);
 	if (!access?.canRead) return new Response("Not found", { status: 404 });
-	if (!access.isOwner && !(await addressesSeenInMailbox(db, access.mailbox.id, [email], user.id)).has(email)) return new Response("Not found", { status: 404 });
+	// VLRL: a staff member's profile picture is shared with all staff, like the directory, so it is shown even
+	// where the mailbox's own contact photos are not (a delegate who has not seen the address).
+	const staffAvatarKey = (await getStaffAvatarKeys(db)).get(email) ?? null;
+	const seen = access.isOwner || (await addressesSeenInMailbox(db, access.mailbox.id, [email], user.id)).has(email);
+	if (!seen) {
+		if (!staffAvatarKey) return new Response("Not found", { status: 404 });
+		return getAvatarImageResponse(request, env.BUCKET, staffAvatarKey);
+	}
 	const account = await getPersonalIdentityForAddress(db, access.mailbox.userId, email);
 	const [contact] = await db
 		.select({ avatarKey: contacts.avatarKey })
 		.from(contacts)
 		.where(and(eq(contacts.userId, access.mailbox.userId), eq(contacts.email, email)))
 		.limit(1);
-	const avatarKey = account ? account.avatarKey : contact?.avatarKey;
+	// Your own address shows your picture; otherwise a photo saved on the contact wins over the staff picture.
+	const avatarKey = account ? account.avatarKey : contact?.avatarKey || staffAvatarKey;
 	// Uploading an avatar changes the URL's version, so a cached miss never hides a new one.
 	if (!avatarKey) return new Response("Not found", { status: 404, headers: { "Cache-Control": "private, max-age=600" } });
 

@@ -8,6 +8,8 @@ export type DirectoryEntry = {
 	email: string;
 	displayName: string;
 	kind: "person" | "role" | "shared";
+	/** Whether the account has a profile picture, served through /api/contacts/avatar. */
+	hasAvatar: boolean;
 };
 
 export type DirectoryResponse = {

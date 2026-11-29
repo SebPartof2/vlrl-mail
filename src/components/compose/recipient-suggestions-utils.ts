@@ -36,10 +36,11 @@ export async function fetchContactSuggestions(
  */
 export function mergeDirectorySuggestions(directory: DirectoryEntry[], contacts: ContactSuggestion[]): ContactSuggestion[] {
 	const blocked = new Set(contacts.filter((contact) => contact.blocked).map((contact) => contact.email.toLowerCase()));
+	const withPhoto = new Set(contacts.filter((contact) => contact.hasAvatar).map((contact) => contact.email.toLowerCase()));
 	const staff: ContactSuggestion[] = directory.map((entry) => ({
 		email: entry.email,
 		displayName: entry.displayName,
-		hasAvatar: false,
+		hasAvatar: entry.hasAvatar || withPhoto.has(entry.email.toLowerCase()),
 		blocked: blocked.has(entry.email.toLowerCase()),
 		directory: { kind: entry.kind },
 	}));

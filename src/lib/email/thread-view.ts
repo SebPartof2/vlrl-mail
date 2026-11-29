@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messageAttachments, messages } from "@/db/schema";
 import { getContactCardMap } from "@/lib/contacts/service";
+import { getStaffAvatarKeys } from "@/lib/directory/service";
 import { getPartyDisplayName } from "@/lib/contacts/utils";
 import { getFirstEmailAddressEntry, normalizeEmailAddress } from "@/lib/email/address";
 import { draftsVisibleTo, isOthersDraft } from "@/lib/email/draft-access";
@@ -53,13 +54,14 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 
 	const ids = rows.map((row) => row.id);
 	const attachmentQuery = ids.length ? listThreadAttachments(db, ids) : null;
-	const [attachmentRows, contactMap] = await Promise.all([
+	const [attachmentRows, contactMap, staffAvatars] = await Promise.all([
 		attachmentQuery ?? Promise.resolve([]),
 		getContactCardMap(
 			env,
 			message.userId,
 			rows.flatMap((row) => [row.fromAddr, getFirstEmailAddressEntry(row.toAddr)]),
 		),
+		getStaffAvatarKeys(db),
 	]);
 	const attachmentsByMessage = new Map<string, typeof attachmentRows>();
 	for (const attachment of attachmentRows) {
@@ -78,7 +80,8 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 				// The reader already fetched the open message; its thread copy does not need the body again.
 				...(row.id === messageId ? { textBody: null, htmlBody: null } : {}),
 				fromContactName: getPartyDisplayName(row.fromAddr, contact),
-				fromContactHasAvatar: contact?.hasAvatar ?? false,
+				// VLRL: staff profile pictures are shared, so a staff sender shows theirs without a saved contact photo.
+				fromContactHasAvatar: (contact?.hasAvatar ?? false) || staffAvatars.has(normalizeEmailAddress(row.fromAddr)),
 				toContactName: getPartyDisplayName(firstTo, contactMap.get(normalizeEmailAddress(firstTo))),
 				attachments: attachmentsByMessage.get(row.id) ?? [],
 			};

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MailSend01, Search, UsersRound } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useCompose } from "@/components/compose/compose-context";
+import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { ContactAvatar } from "@/components/contacts/contact-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ const SEARCH_DEBOUNCE_MS = 250;
 export function DirectoryPage() {
 	const { t } = useLanguage();
 	const { openComposer } = useCompose();
+	const { selectedMailbox } = useSelectedMailbox();
 	const [input, setInput] = useState("");
 	const [query, setQuery] = useState("");
 
@@ -81,7 +83,7 @@ export function DirectoryPage() {
 						<List>
 							{section.items.map((entry) => (
 								<ListRow key={entry.email} className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-4 transition-colors hover:bg-blue-50/40">
-									<ContactAvatar mailboxId="" address={entry.email} name={entry.displayName} />
+									<ContactAvatar mailboxId={selectedMailbox?.id ?? ""} address={entry.email} name={entry.displayName} hasManagedAvatar={entry.hasAvatar} />
 									<div className="min-w-0">
 										<p className="truncate text-sm font-semibold text-neutral-900">{entry.displayName}</p>
 										<p className="truncate text-sm text-neutral-500">{entry.email}</p>

@@ -46,9 +46,9 @@ test("the directory lists active people, role aliases and shared mailboxes, and 
 	const entries = await app.loadDirectory(f.db);
 	const byEmail = Object.fromEntries(entries.map((entry) => [entry.email, entry]));
 	assert.deepEqual(Object.keys(byEmail).sort(), ["adoe@vlrl.test", "jsmith@vlrl.test", "media@vlrl.test", "stewards@vlrl.test", "team@vlrl.test"]);
-	assert.deepEqual(byEmail["jsmith@vlrl.test"], { email: "jsmith@vlrl.test", displayName: "John Smith", kind: "person" });
+	assert.deepEqual(byEmail["jsmith@vlrl.test"], { email: "jsmith@vlrl.test", displayName: "John Smith", kind: "person", hasAvatar: false });
 	assert.equal(byEmail["adoe@vlrl.test"].displayName, "adoe", "without a mailbox name the account name is used");
-	assert.deepEqual(byEmail["stewards@vlrl.test"], { email: "stewards@vlrl.test", displayName: "Race Control", kind: "role" }, "a labelled alias shows its label and address");
+	assert.deepEqual(byEmail["stewards@vlrl.test"], { email: "stewards@vlrl.test", displayName: "Race Control", kind: "role", hasAvatar: false }, "a labelled alias shows its label and address");
 	assert.equal(byEmail["media@vlrl.test"].displayName, "adoe", "an unlabelled alias shows its owner's name");
 	assert.equal(byEmail["team@vlrl.test"].kind, "shared");
 });
