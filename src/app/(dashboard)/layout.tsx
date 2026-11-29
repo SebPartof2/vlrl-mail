@@ -39,7 +39,7 @@ export default function DashboardLayout({
   const { t } = useLanguage();
   const pathname = usePathname();
   // Contacts is a list page like Mailboxes: gray page, white rows, no white panel.
-  const listPage = pathname === "/contacts" || pathname.startsWith("/contacts/");
+  const listPage = pathname === "/contacts" || pathname.startsWith("/contacts/") || pathname === "/directory";
   const { assistantOpen, setAssistantOpen, assistantFullSize, setAssistantFullSize } = useDashboardState();
   const assistantEnabled = useAssistantAvailability();
   const assistantVisible = assistantEnabled === true && assistantOpen;

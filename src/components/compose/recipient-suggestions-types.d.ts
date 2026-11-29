@@ -3,6 +3,8 @@ export type ContactSuggestion = {
 	displayName: string | null;
 	hasAvatar: boolean;
 	blocked: boolean;
+	/** VLRL: set for entries from the staff directory, which come before contacts. */
+	directory?: { kind: "person" | "role" | "shared"; ownerName: string | null };
 };
 
 export type ContactSuggestionsResponse = {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { CalendarDays, HardDrive, Inbox, More01, UsersRound } from "@/components/icons";
+import { CalendarDays, HardDrive, Inbox, More01, UserMultiple02, UsersRound } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useDismissible } from "@/components/use-dismissible";
 import type { AppsMenuProps } from "./mailbox-selector-types";
@@ -18,6 +18,8 @@ export function AppsMenu({ user }: AppsMenuProps) {
 		{ href: "/calendar", label: t("account.calendar"), icon: CalendarDays, show: user?.calendarEnabled !== false },
 		{ href: "/drive", label: t("account.drive"), icon: HardDrive, show: user?.driveEnabled !== false },
 		{ href: "/contacts", label: t("navigation.contacts"), icon: UsersRound, show: true },
+		// VLRL: every staff member and role address.
+		{ href: "/directory", label: t("navigation.directory"), icon: UserMultiple02, show: true },
 	].filter((item) => item.show);
 
 	return (

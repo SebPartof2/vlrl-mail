@@ -1,8 +1,9 @@
 "use client";
 
 import { ContactAvatar } from "@/components/contacts/contact-avatar";
+import { useLanguage } from "@/components/language-provider";
 import { cn } from "@/lib/utils";
-import type { RecipientSuggestionsProps } from "./recipient-suggestions-types";
+import type { ContactSuggestion, RecipientSuggestionsProps } from "./recipient-suggestions-types";
 
 /**
  * Contact suggestions under a To/Cc/Bcc field. Rendered as a listbox the parent
@@ -16,6 +17,14 @@ export function RecipientSuggestions({
 	onPick,
 	onHover,
 }: RecipientSuggestionsProps) {
+	const { t } = useLanguage();
+	/** VLRL: the line under the name; directory role and shared addresses say what they are. */
+	function detail(suggestion: ContactSuggestion): string | null {
+		const kind = suggestion.directory?.kind;
+		if (kind === "role" && suggestion.directory?.ownerName) return `${suggestion.email} · ${t("directory.goesTo", { name: suggestion.directory.ownerName })}`;
+		if (kind === "shared") return `${suggestion.email} · ${t("directory.sharedMailbox")}`;
+		return suggestion.displayName ? suggestion.email : null;
+	}
 	return (
 		<ul
 			id={`${id}-suggestions`}
@@ -46,11 +55,16 @@ export function RecipientSuggestions({
 						className="h-7 w-7 text-xs"
 					/>
 					<span className="min-w-0 flex-1">
-						<span className="block truncate text-sm text-neutral-900">
-							{suggestion.displayName ?? suggestion.email}
+						<span className="flex items-center gap-1.5 text-sm text-neutral-900">
+							<span className="truncate">{suggestion.displayName ?? suggestion.email}</span>
+							{suggestion.directory && (
+								<span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+									{t("directory.badge")}
+								</span>
+							)}
 						</span>
-						{suggestion.displayName && (
-							<span className="block truncate text-xs text-neutral-500">{suggestion.email}</span>
+						{detail(suggestion) && (
+							<span className="block truncate text-xs text-neutral-500">{detail(suggestion)}</span>
 						)}
 					</span>
 				</li>
