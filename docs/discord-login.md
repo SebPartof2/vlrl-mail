@@ -7,7 +7,7 @@ Staff sign in to VLRL Mail with Discord. The VLRL core system decides who gets a
 1. The sign-in page shows **Sign in with Discord** when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set.
 2. `GET /api/auth/discord` sends the browser to Discord, asking only for the `identify` scope, with a one-time state in a short-lived cookie.
 3. Discord returns to `GET /api/auth/discord/callback`. The app checks the state, trades the code for the user's Discord id, and looks up the account linked to that id in `user_discord_links`.
-4. An enabled, not-deleted account gets a normal session (the same as a password sign-in, recorded in the activity log) and lands on `/inbox`. Anything else returns to `/login?discord=<reason>` with a message: `not_linked`, `account_disabled`, `cancelled`, `failed`, `rate_limited` or `not_configured`.
+4. An enabled, not-deleted account gets a normal session (the same as a password sign-in, recorded in the activity log). It lands on `/discord-complete`, which fetches the new session's token once (`POST /api/auth/discord/session`, same-origin, only with the short-lived marker cookie the callback sets) and stores it like a password sign-in does, then opens `/inbox`. The web client sends its stored token ahead of the cookie, so without that step a second account added through Discord would keep acting as the first. Anything else returns to `/login?discord=<reason>` with a message: `not_linked`, `account_disabled`, `cancelled`, `failed`, `rate_limited` or `not_configured`.
 
 Discord sign-in does not ask for the app's own second step (authenticator code or passkey). Password sign-in still works for accounts that have a password, such as the primary admin, which is the way in if Discord is unavailable.
 

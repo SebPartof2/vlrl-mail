@@ -8,6 +8,7 @@ const { app, newDatabase } = await loadApp("discord-account-link", `
 	export { PATCH as patchV1Account, GET as getV1Account } from "./src/app/api/v1/accounts/[id]/route.ts";
 	export { GET as discordStart } from "./src/app/api/auth/discord/route.ts";
 	export { GET as discordCallback } from "./src/app/api/auth/discord/callback/route.ts";
+	export { POST as discordSession } from "./src/app/api/auth/discord/session/route.ts";
 	export { createSession } from "./src/lib/auth/session.ts";
 	export { hashPassword } from "./src/lib/auth/password.ts";
 `, { mocks: {
@@ -97,8 +98,9 @@ test("a linked Discord id signs in to its account and lands on the inbox", async
 	const { start, callback } = await signIn();
 	assert.equal(new URL(start.headers.get("location")).origin, "https://discord.com");
 	assert.equal(callback.status, 303);
-	assert.equal(callback.headers.get("location"), "https://mail.example.com/inbox");
+	assert.equal(callback.headers.get("location"), "https://mail.example.com/discord-complete", "the finishing page syncs the client token first");
 	assert.ok(callback.cookies.get("ep_session")?.value, "a session cookie is set");
+	assert.equal(callback.cookies.get("vlrl_discord_done")?.value, "1", "the one-time marker for the session endpoint is set");
 	assert.equal(f.sessions("member"), 1);
 	assert.equal(globalThis.discordCalls[0].redirectUri, "https://mail.example.com/api/auth/discord/callback");
 	assert.equal(callback.cookies.get("vlrl_discord_state")?.value, "", "the one-time state is cleared");
@@ -148,6 +150,32 @@ test("before the Discord migration, sessions and account reads still work and Di
 	assert.equal((await linking.json()).code, "migration_required");
 	globalThis.discordUserId = DISCORD_ID;
 	assert.equal(discordResult((await signIn()).callback), "not_linked");
+});
+
+// VLRL: the web client sends its stored token ahead of the cookie, so after a Discord redirect the finishing page
+// must fetch the new session's token, or it keeps acting as the previously signed-in account.
+test("right after a Discord sign-in the page can fetch the new session token, once and same-origin only", async (t) => {
+	const f = await setup(t);
+	f.link("member", DISCORD_ID);
+	globalThis.discordUserId = DISCORD_ID;
+	const { callback } = await signIn();
+	const token = callback.cookies.get("ep_session").value;
+	const session = (headers = { "Sec-Fetch-Site": "same-origin" }) => app.discordSession(new Request("https://mail.example.com/api/auth/discord/session", { method: "POST", headers }));
+
+	globalThis.cookieJar = { ep_session: token, vlrl_discord_done: "1" };
+	assert.equal((await session({ "Sec-Fetch-Site": "cross-site" })).status, 403, "another site cannot read it");
+	const ok = await session();
+	assert.equal(ok.status, 200);
+	assert.deepEqual(await ok.json(), { ok: true, token, redirect: "/inbox" });
+	assert.equal(ok.cookies.get("vlrl_discord_done")?.value, "", "the marker is cleared after use");
+
+	globalThis.cookieJar = { ep_session: token };
+	assert.equal((await session()).status, 401, "without the marker the endpoint does not hand out tokens");
+	globalThis.cookieJar = { ep_session: "sess_not_a_live_session", vlrl_discord_done: "1" };
+	assert.equal((await session()).status, 401, "only a live session is returned");
+	f.sqlite.prepare("UPDATE users SET disabled = 1 WHERE id = 'member'").run();
+	globalThis.cookieJar = { ep_session: token, vlrl_discord_done: "1" };
+	assert.equal((await session()).status, 401, "a disabled account gets nothing");
 });
 
 test("without a Discord client id and secret the flow reports it is not configured", async (t) => {

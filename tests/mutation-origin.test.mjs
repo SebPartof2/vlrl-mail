@@ -117,7 +117,8 @@ const EXEMPT = {
 };
 const exemptReason = (relative) => Object.entries(EXEMPT).find(([prefix]) => relative === prefix || (prefix.endsWith("/") && relative.startsWith(prefix)))?.[1];
 // Handlers that read the session cookie themselves instead of through getCurrentUser must carry their own check.
-const OWN_CHECK = ["auth/logout/route.ts", "auth/switch/route.ts", "auth/accounts/route.ts"];
+// VLRL: auth/discord/session hands a just-signed-in Discord session its token, like auth/switch.
+const OWN_CHECK = ["auth/logout/route.ts", "auth/switch/route.ts", "auth/accounts/route.ts", "auth/discord/session/route.ts"];
 
 function* walk(directory) {
 	for (const name of readdirSync(directory)) {

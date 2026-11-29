@@ -10,6 +10,16 @@ export const DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
 export const DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token";
 export const DISCORD_USER_URL = "https://discord.com/api/users/@me";
 
+/**
+ * After a Discord sign-in the browser lands on DISCORD_COMPLETE_PATH, which fetches the new session's token
+ * from DISCORD_SESSION_PATH so the web client's stored bearer token (sent before the cookie) matches the
+ * account that just signed in. The marker cookie limits that endpoint to the moments right after a callback.
+ */
+export const DISCORD_COMPLETE_PATH = "/discord-complete";
+export const DISCORD_SESSION_PATH = "/api/auth/discord/session";
+export const DISCORD_DONE_COOKIE = "vlrl_discord_done";
+export const DISCORD_DONE_MAX_AGE_SECONDS = 120;
+
 /** Codes the callback hands back to /login?discord=<code>; the page maps each to a message. */
 export type DiscordLoginErrorCode = "not_configured" | "cancelled" | "failed" | "not_linked" | "account_disabled" | "rate_limited";
 

@@ -11,6 +11,10 @@ import { fetchDiscordUserId } from "@/lib/auth/discord";
 import { findUserIdByDiscordId } from "@/lib/auth/discord-links";
 import {
 	DISCORD_CALLBACK_PATH,
+	DISCORD_COMPLETE_PATH,
+	DISCORD_DONE_COOKIE,
+	DISCORD_DONE_MAX_AGE_SECONDS,
+	DISCORD_SESSION_PATH,
 	DISCORD_STATE_COOKIE,
 	discordRedirectUri,
 	getDiscordConfig,
@@ -61,8 +65,16 @@ export async function GET(request: Request) {
 
 	// completeLogin answers JSON for the password form; keep its cookies and redirect the browser instead.
 	const login = await completeLogin(env, request, user.id);
-	const response = NextResponse.redirect(new URL("/inbox", origin), 303);
+	// The finishing page syncs the web client's stored token to this session before opening the inbox.
+	const response = NextResponse.redirect(new URL(DISCORD_COMPLETE_PATH, origin), 303);
 	for (const cookie of login.cookies.getAll()) response.cookies.set(cookie);
+	response.cookies.set(DISCORD_DONE_COOKIE, "1", {
+		httpOnly: true,
+		secure: process.env.NODE_ENV === "production",
+		sameSite: "strict",
+		path: DISCORD_SESSION_PATH,
+		maxAge: DISCORD_DONE_MAX_AGE_SECONDS,
+	});
 	clearState(response);
 	response.headers.set("Cache-Control", "no-store");
 	return response;
