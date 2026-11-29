@@ -96,6 +96,27 @@ test("non-navigation requests are not intercepted", () => {
 	listeners.get("fetch")(event);
 });
 
+// VLRL: Discord sign-in navigates to /api/auth/discord, which redirects to discord.com; Safari stalled when the
+// worker returned that redirect, so API navigations are left to the browser.
+test("navigations to API routes are not intercepted", () => {
+	const { listeners } = loadWorker();
+	for (const url of ["https://mail.example.com/api/auth/discord?", "https://mail.example.com/api/auth/discord/callback?code=x&state=y"]) {
+		listeners.get("fetch")({
+			request: { url, mode: "navigate", method: "GET" },
+			respondWith() {
+				assert.fail(`respondWith must not be called for ${url}`);
+			},
+		});
+	}
+});
+
+test("a page whose path only starts with api is still a page navigation", async () => {
+	const { listeners } = loadWorker();
+	let responded = false;
+	listeners.get("fetch")({ request: { url: "https://mail.example.com/apiary", mode: "navigate", method: "GET" }, respondWith: () => (responded = true) });
+	assert.equal(responded, true);
+});
+
 test("a navigation that reaches the network is answered by the network", async () => {
 	const network = new Response("<html>inbox</html>", { status: 200 });
 	const { listeners, calls } = loadWorker({ networkFetch: async () => network });

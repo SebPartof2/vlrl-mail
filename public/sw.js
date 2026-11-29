@@ -21,6 +21,10 @@ function plain(response) {
 // Responses are never written to the cache, so authenticated HTML and API data stay out of it.
 self.addEventListener("fetch", (event) => {
 	if (event.request.mode !== "navigate") return;
+	// VLRL: navigations to API routes (Discord sign-in start and callback) are redirects to or from another site.
+	// Safari does not reliably follow such a redirect when the service worker hands it back, so the browser
+	// handles them itself; an API route never needs the offline page.
+	if (new URL(event.request.url).pathname.startsWith("/api/")) return;
 	event.respondWith(
 		(async () => {
 			try {
