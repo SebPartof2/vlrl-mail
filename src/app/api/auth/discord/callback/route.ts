@@ -35,7 +35,10 @@ export async function GET(request: Request) {
 	const saved = readDiscordState((await cookies()).get(DISCORD_STATE_COOKIE)?.value);
 	if (url.searchParams.get("error")) return fail(origin, "cancelled");
 	const code = url.searchParams.get("code");
-	if (!saved || !code || !statesMatch(saved, url.searchParams.get("state"))) return fail(origin, "failed");
+	if (!saved || !code || !statesMatch(saved, url.searchParams.get("state"))) {
+		console.warn(`Discord sign-in: ${!saved ? "state cookie missing or malformed" : !code ? "no code in the callback" : "state does not match the cookie"}`);
+		return fail(origin, "failed");
+	}
 	if (!(await allowLoginAttempt(env, request))) return fail(origin, "rate_limited");
 
 	let discordId: string | null;
